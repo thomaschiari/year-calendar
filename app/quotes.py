@@ -3,7 +3,7 @@ import hashlib
 import httpx
 import os
 
-QUOTES_URL = os.getenv("ZEN_QUOTES_URL")
+QUOTES_URL = os.getenv("QUOTES_URL")
 
 async def fetch_quotes() -> list[dict]:
     async with httpx.AsyncClient(timeout=10.0) as client:

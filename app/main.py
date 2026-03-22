@@ -3,12 +3,20 @@ from fastapi.responses import Response
 from zoneinfo import ZoneInfo
 from datetime import datetime, date
 from typing import Literal
+from pathlib import Path
 
 from app.storage import get_blob_name, download_image_if_exists, upload_image
 from app.quotes import fetch_quotes, choose_quote
 from app.renderer import render_wallpaper
 
 app = FastAPI()
+
+
+def resolve_local_date(tz: str, date_override: str | None) -> date:
+    try:
+        return date.fromisoformat(date_override) if date_override else datetime.now(ZoneInfo(tz)).date()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid timezone or date")
 
 @app.get("/v1/wallpaper.png")
 async def wallpaper(
@@ -18,10 +26,7 @@ async def wallpaper(
     theme: Literal["dark", "light"] = Query("dark"),
     date_override: str | None = Query(None),
 ):
-    try:
-        local_date = date.fromisoformat(date_override) if date_override else datetime.now(ZoneInfo(tz)).date()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid timezone or date")
+    local_date = resolve_local_date(tz, date_override)
 
     blob_name = get_blob_name(tz, local_date.isoformat(), width, height, theme)
 
@@ -44,3 +49,37 @@ async def wallpaper(
         media_type="image/png",
         headers={"Cache-Control": "public, max-age=86400"},
     )
+
+
+@app.get("/v1/local/wallpaper")
+@app.post("/v1/local/wallpaper")
+async def wallpaper_local(
+    tz: str = Query(..., description="IANA timezone"),
+    width: int = Query(1290, ge=320, le=3000),
+    height: int = Query(2796, ge=480, le=4000),
+    theme: Literal["dark", "light"] = Query("dark"),
+    date_override: str | None = Query(None),
+    output_dir: str = Query("output", description="Directory to save the generated image"),
+):
+    local_date = resolve_local_date(tz, date_override)
+
+    quotes = await fetch_quotes()
+    chosen = choose_quote(quotes, local_date, tz)
+    image_bytes = render_wallpaper(width, height, local_date, chosen, theme)
+
+    safe_tz = tz.replace("/", "_")
+    file_name = f"wallpaper-{local_date.isoformat()}-{safe_tz}-{width}x{height}-{theme}.png"
+    output_path = Path(output_dir) / file_name
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(image_bytes)
+
+    return {
+        "saved": True,
+        "path": str(output_path.resolve()),
+        "date": local_date.isoformat(),
+        "timezone": tz,
+        "width": width,
+        "height": height,
+        "theme": theme,
+        "quote": chosen,
+    }
