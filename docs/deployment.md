@@ -45,43 +45,38 @@ Protect `main` with review and required tests. Do not grant deployment
 credentials to pull-request workflows. Review Git history and rotate any
 previously committed credentials before making the repository public.
 
-## First deploy
+## Cloudflare and origin protection
 
-1. Keep the existing service running. Disable its automatic deployment
-   trigger before merging the migration, so changes to `main` do not
-   replace the running GCP revision.
-2. Merge the pull request after configuring AWS and GitHub. The Deploy
-   workflow runs on `main`. It can also be started manually from Actions
-   on `main`.
-3. In CloudFormation, open the `year-calendar` stack and copy `ApiUrl`
-   from Outputs. Test the endpoint before changing DNS.
+Before merging the origin-protection change, configure the custom domain
+and Cloudflare. This deployment disables the default execute-api endpoint
+and requires the verification header on every Lambda invocation.
 
-```sh
-curl -f -o wallpaper.png 'API_URL/v1/wallpaper.png?tz=America/Sao_Paulo&width=1290&height=2796&theme=dark'
-```
+1. In ACM in the API's region, request a certificate for the custom hostname.
+   Add the ACM validation CNAME in Cloudflare as DNS only and keep it for
+   renewal. Wait for Issued.
+2. In API Gateway, create a regional custom domain with that certificate.
+   Map the HTTP API to the `$default` stage with an empty mapping path.
+3. In Cloudflare, point the hostname's CNAME to the regional domain name
+   shown by API Gateway. Enable Proxied and use Full (strict) TLS.
+4. Generate a secret with `openssl rand -hex 32`. Store the 64-character
+   lowercase hexadecimal value as the GitHub Actions repository secret
+   `ORIGIN_VERIFY_SECRET`.
+5. In Cloudflare Rules → Transform Rules → Modify Request Header, create a
+   rule matching the custom hostname. Use Set static to set
+   `X-Origin-Verify` to the same secret. Overwrite any incoming value.
+   Keep the value out of source control and logs.
+6. Merge and deploy. Test the custom URL and verify that the default
+   execute-api URL returns 403. The origin must reject requests without the
+   correct header. Keep a rollback plan if the Cloudflare rule is misconfigured.
 
-Check a second request and verify the object in the private cache bucket.
-If deployment fails, inspect the workflow and CloudFormation stack events.
-The cache bucket is retained on stack deletion and may require manual
-cleanup. Cached wallpapers expire after seven days.
+The secret is available to principals allowed to read the Lambda
+configuration. Restrict access to Cloudflare rules and AWS configuration.
+Rotate by coordinating the Cloudflare rule and the deployed secret.
+The verification runs inside Lambda, so rejected origin requests can still
+incur API Gateway and Lambda charges. Monitor usage and billing.
 
-## Custom domain with Cloudflare
+For the initial deployment, configure the custom domain before enabling
+origin verification and disabling execute-api. A fresh installation can
+first deploy the infrastructure with those settings temporarily omitted,
+configure the domain, then deploy the protected configuration.
 
-1. In ACM in the deployment region, request a public certificate for the
-   desired hostname. Choose DNS validation.
-2. Add the ACM validation CNAME to Cloudflare as DNS only. Keep this record
-   for renewal. Wait for ACM to show Issued.
-3. In API Gateway, create a regional custom domain using that certificate.
-   Add an API mapping to the HTTP API from the application stack and its
-   `$default` stage, with an empty mapping path.
-4. In Cloudflare, record the existing DNS configuration for rollback. Replace
-   the hostname's old record with a CNAME pointing to the API Gateway
-   regional domain name shown in the custom-domain configuration. Start
-   with DNS only.
-5. Test the original HTTPS URL. If necessary, restore the previous DNS
-   record while the old service remains available.
-
-The public endpoint is unauthenticated. HTTP API throttling is configured
-as a best-effort limit. Monitor usage and costs; public requests can incur
-charges. Consider authentication or additional edge protection if the
-service receives unexpected traffic.

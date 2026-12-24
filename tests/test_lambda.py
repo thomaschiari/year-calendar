@@ -1,5 +1,5 @@
 import base64
-import json
+import os
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -15,12 +15,13 @@ class LambdaTests(unittest.TestCase):
             "routeKey": "GET /v1/wallpaper.png",
             "rawPath": "/v1/wallpaper.png",
             "rawQueryString": "tz=UTC&width=320&height=480",
-            "headers": {"host": "example.com"},
+            "headers": {"host": "example.com", "x-origin-verify": "a" * 64},
             "requestContext": {"http": {"method": "GET", "path": "/v1/wallpaper.png",
                                         "sourceIp": "127.0.0.1", "protocol": "HTTP/1.1"}},
             "isBase64Encoded": False,
         }
-        with patch("app.main.download_image_if_exists", return_value=b"png"):
+        with patch.dict(os.environ, {"ORIGIN_VERIFY_SECRET": "a" * 64}), \
+             patch("app.main.download_image_if_exists", return_value=b"png"):
             result = handler(event, {})
         self.assertEqual(result["statusCode"], 200)
         self.assertTrue(result["isBase64Encoded"])

@@ -7,6 +7,13 @@ Parameters:
     Type: String
     NoEcho: true
     Description: URL of the quotes API
+  OriginVerifySecret:
+    Type: String
+    NoEcho: true
+    MinLength: 64
+    MaxLength: 64
+    AllowedPattern: '[a-f0-9]{64}'
+    Description: Shared origin verification secret
 
 Resources:
   Cache:
@@ -35,6 +42,7 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: '$default'
+      DisableExecuteApiEndpoint: true
       DefaultRouteSettings:
         ThrottlingRateLimit: 5
         ThrottlingBurstLimit: 10
@@ -82,6 +90,7 @@ Resources:
         Variables:
           BUCKET_NAME: !Ref Cache
           QUOTES_URL: !Ref QuotesUrl
+          ORIGIN_VERIFY_SECRET: !Ref OriginVerifySecret
       Events:
         Wallpaper:
           Type: HttpApi
