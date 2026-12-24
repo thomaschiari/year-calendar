@@ -44,8 +44,8 @@ Resources:
       StageName: '$default'
       DisableExecuteApiEndpoint: true
       DefaultRouteSettings:
-        ThrottlingRateLimit: 5
-        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 2
+        ThrottlingBurstLimit: 2
 
   RuntimeRole:
     Type: AWS::IAM::Role
@@ -83,7 +83,6 @@ Resources:
       Handler: app.lambda_handler.handler
       Runtime: python3.12
       Architectures: [x86_64]
-      ReservedConcurrentExecutions: 2
       MemorySize: 1024
       Timeout: 20
       Environment:
