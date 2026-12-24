@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from datetime import datetime, date
 from typing import Literal
 from pathlib import Path
+import os
 
 from app.storage import get_blob_name, download_image_if_exists, upload_image
 from app.quotes import fetch_quotes, choose_quote
@@ -14,7 +15,8 @@ app = FastAPI()
 
 def resolve_local_date(tz: str, date_override: str | None) -> date:
     try:
-        return date.fromisoformat(date_override) if date_override else datetime.now(ZoneInfo(tz)).date()
+        zone = ZoneInfo(tz)
+        return date.fromisoformat(date_override) if date_override else datetime.now(zone).date()
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid timezone or date")
 
@@ -35,7 +37,7 @@ async def wallpaper(
         return Response(
             content=cached,
             media_type="image/png",
-            headers={"Cache-Control": "public, max-age=86400"},
+            headers={"Cache-Control": "public, max-age=300"},
         )
 
     quotes = await fetch_quotes()
@@ -47,7 +49,7 @@ async def wallpaper(
     return Response(
         content=image_bytes,
         media_type="image/png",
-        headers={"Cache-Control": "public, max-age=86400"},
+        headers={"Cache-Control": "public, max-age=300"},
     )
 
 
@@ -61,6 +63,8 @@ async def wallpaper_local(
     date_override: str | None = Query(None),
     output_dir: str = Query("output", description="Directory to save the generated image"),
 ):
+    if os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
+        raise HTTPException(status_code=404)
     local_date = resolve_local_date(tz, date_override)
 
     quotes = await fetch_quotes()
