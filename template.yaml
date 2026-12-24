@@ -75,6 +75,7 @@ Resources:
       Handler: app.lambda_handler.handler
       Runtime: python3.12
       Architectures: [x86_64]
+      ReservedConcurrentExecutions: 2
       MemorySize: 1024
       Timeout: 20
       Environment:
@@ -97,8 +98,6 @@ Resources:
       RetentionInDays: 14
 
 Outputs:
-  ApiUrl:
-    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
   ApiId:
     Value: !Ref Api
   CacheBucket:
