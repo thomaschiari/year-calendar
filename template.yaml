@@ -1,0 +1,105 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Serverless wallpaper API
+
+Parameters:
+  QuotesUrl:
+    Type: String
+    NoEcho: true
+    Description: URL of the quotes API
+
+Resources:
+  Cache:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'year-calendar-cache-${AWS::AccountId}-${AWS::Region}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireWallpapers
+            Status: Enabled
+            Prefix: wallpapers/
+            ExpirationInDays: 7
+
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 10
+
+  RuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${AWS::StackName}-runtime'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: CacheAndLogs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub '${Cache.Arn}/wallpapers/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Cache.Arn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-wallpaper:*'
+
+  WallpaperFunction:
+    DependsOn: FunctionLogs
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-wallpaper'
+      Role: !GetAtt RuntimeRole.Arn
+      CodeUri: .build-src/
+      Handler: app.lambda_handler.handler
+      Runtime: python3.12
+      Architectures: [x86_64]
+      MemorySize: 1024
+      Timeout: 20
+      Environment:
+        Variables:
+          BUCKET_NAME: !Ref Cache
+          QUOTES_URL: !Ref QuotesUrl
+      Events:
+        Wallpaper:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Api
+            Path: /v1/wallpaper.png
+            Method: GET
+            PayloadFormatVersion: '2.0'
+
+  FunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-wallpaper'
+      RetentionInDays: 14
+
+Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  ApiId:
+    Value: !Ref Api
+  CacheBucket:
+    Value: !Ref Cache

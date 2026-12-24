@@ -1,47 +1,36 @@
-# Year Calendar API 
+# Year Calendar
 
-An API for generating year calendar wallpapers with a daily quote, optimized for iOS Shortcuts automations.
+A FastAPI service that renders year-calendar wallpapers with a daily quote.
 
-## Architecture
+## Local development
 
-- **Compute**: Deployed on **Google Cloud Run** for scalable, serverless execution.
-- **Storage**: Uses **Google Cloud Storage** to cache generated daily wallpapers, minimizing redundant rendering and external API calls.
+Install Python 3.12 and the dependencies in a virtual environment.
 
-## Usage
-
-### Cloud (Production)
-Returns the generated PNG image directly (or fetches it from the GCS cache).
-
-**Endpoint:** `GET https://wallpaper.tc2s.dev/v1/wallpaper.png`
-
-**Example:**
-```bash
-curl -O -J "https://wallpaper.tc2s.dev/v1/wallpaper.png?tz=America/Sao_Paulo&width=1290&height=2796&theme=dark"
+```sh
+python -m pip install -r requirements.txt
+export QUOTES_URL="https://zenquotes.io/api/quotes"
+uvicorn app.main:app --reload
 ```
 
-You can use Apple Shortcuts to automate the daily download and setting of the wallpaper on your iOS device.
+The local rendering endpoint is `GET /v1/local/wallpaper`. The production
+endpoint is `GET /v1/wallpaper.png` and requires an S3 bucket in `BUCKET_NAME`.
 
-### Local (Development)
-Generates the wallpaper and saves it directly to a local directory, completely bypassing Cloud Storage.
-
-**Endpoint:** `GET` or `POST /v1/local/wallpaper`
-
-**Example:**
-```bash
-curl "http://127.0.0.1:8000/v1/local/wallpaper?tz=America/Sao_Paulo&width=1290&height=2796&theme=dark&output_dir=output"
+```sh
+curl -o wallpaper.png 'http://127.0.0.1:8000/v1/local/wallpaper?tz=America/Sao_Paulo&width=1290&height=2796&theme=dark'
 ```
 
-## Local Setup
+## Deployment
 
-1. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-2. Set up environment variables:
-   ```bash
-   export QUOTES_URL="your-quotes-api-url (adapt quotes.py if needed - recommended to use a free quotes API like https://zenquotes.io/)"
-   ```
-3. Run the development server:
-   ```bash
-   uvicorn app.main:app --reload
-   ```
+The AWS deployment uses SAM, Lambda, HTTP API and a private S3 cache.
+Pushes to `main` deploy through GitHub Actions using OIDC.
+
+See [deployment setup](docs/deployment.md) for the one-time configuration.
+
+## Tests
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The bundled EB Garamond fonts are licensed under the
+[SIL Open Font License](assets/fonts/OFL.txt).
