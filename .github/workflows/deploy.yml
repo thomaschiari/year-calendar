@@ -38,10 +38,13 @@ jobs:
         env:
           ARTIFACT_BUCKET: ${{ vars.AWS_ARTIFACT_BUCKET }}
           QUOTES_URL: ${{ secrets.QUOTES_URL }}
+          ORIGIN_VERIFY_SECRET: ${{ secrets.ORIGIN_VERIFY_SECRET }}
         run: |
-          test -n "$ARTIFACT_BUCKET" && test -n "$QUOTES_URL"
+          : "${ARTIFACT_BUCKET:?Missing artifact bucket}"
+          : "${QUOTES_URL:?Missing quotes URL}"
+          : "${ORIGIN_VERIFY_SECRET:?Missing origin verification secret}"
           sam deploy --stack-name year-calendar --region "${{ vars.AWS_REGION }}" \
             --s3-bucket "$ARTIFACT_BUCKET" --capabilities CAPABILITY_NAMED_IAM \
             --role-arn "${{ vars.AWS_CFN_ROLE_ARN }}" \
             --no-confirm-changeset --no-fail-on-empty-changeset \
-            --parameter-overrides "QuotesUrl=$QUOTES_URL"
+            --parameter-overrides "QuotesUrl=$QUOTES_URL" "OriginVerifySecret=$ORIGIN_VERIFY_SECRET"
