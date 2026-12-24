@@ -44,8 +44,8 @@ Resources:
       StageName: '$default'
       DisableExecuteApiEndpoint: true
       DefaultRouteSettings:
-        ThrottlingRateLimit: 2
-        ThrottlingBurstLimit: 2
+        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 5
 
   RuntimeRole:
     Type: AWS::IAM::Role
