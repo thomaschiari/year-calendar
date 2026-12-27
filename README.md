@@ -2,6 +2,22 @@
 
 A FastAPI service that renders year-calendar wallpapers with a daily quote.
 
+## Apple Shortcuts
+
+1. Create a shortcut and add a **URL** action with this URL
+
+   ```text
+   https://wallpaper.tc2s.dev/v1/wallpaper.png?tz=America/Sao_Paulo&width=1290&height=2796&theme=dark
+   ```
+
+2. Add **Get Contents of URL** and leave the method as **GET**.
+3. Add **Set Wallpaper Photo** and use the image returned by the previous action.
+   Choose the Lock Screen or Home Screen as desired.
+4. Run the shortcut once to test it. For daily updates, create a **Time of Day**
+   personal automation that runs the shortcut each day.
+
+Adjust `tz`, `width`, `height`, and `theme` (`dark` or `light`) to suit your device.
+
 ## Local development
 
 Install Python 3.12 and the dependencies in a virtual environment.
